@@ -24,6 +24,9 @@ class SandboxRuntime(ABC):
     can be introduced without touching the loop (see ADR-0009).
     """
 
+    # Workspace contains only tracked, committed files (so uncommitted work is invisible to it).
+    uses_committed_tree: bool = False
+
     @abstractmethod
     def workspace(self, project_root: Path) -> AbstractContextManager[WorkspaceHandle]:
         """

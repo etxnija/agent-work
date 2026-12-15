@@ -75,6 +75,18 @@ def _list_branches(repo: Path) -> list[str]:
     return [b.strip().lstrip("* ") for b in result.stdout.splitlines() if b.strip()]
 
 
+class TestUsesCommittedTree:
+    @pytest.mark.parametrize(
+        "sandbox,expected",
+        [
+            pytest.param(GitWorktreeSandbox(), True, id="worktree"),
+            pytest.param(NoopSandbox(), False, id="noop"),
+        ],
+    )
+    def test_flag(self, sandbox, expected):
+        assert sandbox.uses_committed_tree is expected
+
+
 class TestGitWorktreeSandbox:
     def test_yields_path_distinct_from_project_root(self, tmp_path):
         _init_repo(tmp_path)

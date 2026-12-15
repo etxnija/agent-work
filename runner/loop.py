@@ -27,6 +27,7 @@ from .drivers import get_driver
 from .drivers.base import AgentDriver
 from .gates import get_gate
 from .metrics import Metrics, _MeteredDriver
+from .preflight import run_preflight
 from .sandbox import get_sandbox
 from .status_guard import appended_text, enforce_append_only, read_status_text
 from .task_diff import build_task_diff
@@ -1503,6 +1504,21 @@ def _implement_tasks(
 
 # ── Main loop ─────────────────────────────────────────────────────────────────
 
+def _preflight_ok(project_root: Path) -> bool:
+    """Run preflight checks, logging each problem; True if none were found."""
+    problems = run_preflight(project_root)
+    if not problems:
+        return True
+    logger.error("[error] Preflight failed — the worktree would not match this checkout:")
+    for problem in problems:
+        logger.error(f"  {problem}")
+    logger.error(
+        "  Commit or `git add` the files above, or update the agent definitions, "
+        "then re-run."
+    )
+    return False
+
+
 def run_loop(task: str) -> int:
     """
     Execute one plan → approve → implement cycle, implementing one task at a time.
@@ -1525,6 +1541,8 @@ def run_loop(task: str) -> int:
 
     with _log_handlers(log_path):
         _clear_stale_last_run_state(project_root)
+        if sandbox.uses_committed_tree and not _preflight_ok(project_root):
+            return 1
         exit_code = _generate_plan(driver, task)
         if exit_code != 0:
             return exit_code

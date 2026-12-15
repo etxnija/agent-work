@@ -65,6 +65,8 @@ from runner.sandbox.noop import NoopSandbox
 class _FakeBranchSandbox:
     """Yields a WorkspaceHandle with a truthy branch, without touching real git."""
 
+    uses_committed_tree = False
+
     def __init__(self, path: Path, branch: str) -> None:
         self._path = path
         self._branch = branch
@@ -741,6 +743,55 @@ class TestRunLoopPlannerFailures:
 
         assert code == expected_code
         gate.request.assert_not_called()
+
+
+# ── Preflight ─────────────────────────────────────────────────────────────────
+
+class TestRunLoopPreflight:
+    @staticmethod
+    def _run(tmp_path, monkeypatch, sandbox, problems):
+        _make_project(tmp_path)
+        monkeypatch.chdir(tmp_path)
+        (tmp_path / "plan.md").write_text(MINIMAL_PLAN)
+        driver = MagicMock()
+        driver.run_subagent.return_value = _ok(PLAN_READY_SIGNAL)
+        gate = MagicMock()
+        gate.request.return_value = False
+        with patch("runner.loop.get_driver", return_value=driver), \
+             patch("runner.loop.get_gate", return_value=gate), \
+             patch("runner.loop.get_sandbox", return_value=sandbox), \
+             patch("runner.loop.run_preflight", return_value=problems) as preflight:
+            code = run_loop("task")
+        return code, driver, gate, preflight
+
+    def test_problems_stop_run_before_planner(self, tmp_path, monkeypatch, caplog):
+        sandbox = _FakeBranchSandbox(tmp_path, "agent/fake-branch")
+        sandbox.uses_committed_tree = True
+        with caplog.at_level(logging.ERROR, logger="agent_loop"):
+            code, driver, gate, _ = self._run(
+                tmp_path, monkeypatch, sandbox, ["sensors/lint.sh: untracked"]
+            )
+        assert code == 1
+        driver.run_subagent.assert_not_called()
+        gate.request.assert_not_called()
+        assert "Preflight failed" in caplog.text
+        assert "sensors/lint.sh: untracked" in caplog.text
+
+    def test_clean_preflight_proceeds_to_planner(self, tmp_path, monkeypatch):
+        sandbox = _FakeBranchSandbox(tmp_path, "agent/fake-branch")
+        sandbox.uses_committed_tree = True
+        code, driver, gate, preflight = self._run(tmp_path, monkeypatch, sandbox, [])
+        preflight.assert_called_once()
+        driver.run_subagent.assert_called()
+        gate.request.assert_called_once()
+        assert code == 2
+
+    def test_noop_sandbox_skips_preflight(self, tmp_path, monkeypatch):
+        _, driver, _, preflight = self._run(
+            tmp_path, monkeypatch, NoopSandbox(), ["would fail"]
+        )
+        preflight.assert_not_called()
+        driver.run_subagent.assert_called()
 
 
 # ── No tasks in plan ──────────────────────────────────────────────────────────

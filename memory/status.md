@@ -1035,3 +1035,12 @@ Plan written but not approved by human.
 
 
 **Run metrics:** 20 driver call(s), $2.2639, session d6dec3cc-5fbb-4d23-9306-7c82cdf1c653, cache read 2062119 / write 466250 / input 160 (share 82%)
+- Added `runner/preflight.py` (`untracked_or_modified`): one `git status --porcelain` over `sensors/`, `.claude/settings.json` and the hook, reporting untracked vs uncommitted/staged files the worktree would miss or run stale; table-driven tests in `runner/test_preflight.py`. Not yet wired into the loop.
+- Added `stale_planner` and `run_preflight` to `runner/preflight.py`: resolves `planner.md` via the driver's `_AGENT_SEARCH_PATHS` and flags one without a `^## Tasks` heading (pre-ADR-0008), pointing at the harness copy; table-driven tests added. Not yet wired into the loop.
+- 2026-12-15 Task 3: Added `SandboxRuntime.uses_committed_tree` (True for GitWorktreeSandbox) and wired `run_preflight` into `run_loop` before the planner; problems log `[error] Preflight failed` and return 1.
+
+## 2026-12-15 — Preflight before the planner
+- Task 4: Wrote ADR-0018 (preflight before the planner), marked the roadmap row done, and linked the ADR from `memory/concepts/sandboxing.md`.
+
+
+**Run metrics:** 17 driver call(s), $1.8336, session cf15081e-7224-4605-b1c2-77b41ac3af53, cache read 1773244 / write 447489 / input 130 (share 80%)

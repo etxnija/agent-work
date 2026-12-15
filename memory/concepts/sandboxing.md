@@ -2,9 +2,9 @@
 type: decision
 tags: [sandboxing, worktree, security, permissions]
 summary: Git worktree isolation and .claude permission rules for worker tasks.
-links: [docs/arch/adr/0007-sandboxing-deferred-to-phase-4.md, docs/arch/adr/0009-sandboxing-phase-1-1-worktree-and-tool-grants.md]
-updated: 2026-08-11
-verified: [{ by: "human", at: 2026-10-29 }]
+links: [docs/arch/adr/0007-sandboxing-deferred-to-phase-4.md, docs/arch/adr/0009-sandboxing-phase-1-1-worktree-and-tool-grants.md, docs/arch/adr/0018-preflight-before-planner.md]
+updated: 2026-12-15
+verified: [{ by: "human", at: 2026-10-29 }, { by: "human", at: 2026-12-15 }]
 ---
 
 # Sandboxing & Permissions
@@ -18,6 +18,7 @@ Worker tasks must run in isolation so uncommitted edits, failed experiments, or 
 - **Worker Permission Boundary:** The Worker runs with `--dangerously-skip-permissions` but is constrained by `.claude/settings.json` allow/deny lists and the `PreToolUse` hook.
 - **Destructive Command Hook (`.claude/hooks/block-destructive.sh`):** Intercepts `Bash` tool calls to block high-risk commands (`rm -rf`, `git push --force`, `sudo`, `dd`) regardless of permission flags.
 - **Append-only `status.md` guard (`runner/status_guard.py`):** `_run_one_task` snapshots the main-checkout and worktree copies of `memory/status.md` before the Worker runs, and restores the original text (keeping new lines) after the Worker and again before commit; each restore is logged as `[guard]` and recorded in `guard_warnings`. No LLM or git call.
+- **Preflight gate (`runner/preflight.py`):** `SandboxRuntime.uses_committed_tree` is `True` on `GitWorktreeSandbox` (workspace holds only committed files). `run_loop` calls `_preflight_ok(project_root)` (a logging wrapper around `run_preflight`) for such sandboxes before the planner and returns 1 with `[error] Preflight failed` if sensors / `.claude` safety files are untracked or modified, or the planner definition is stale. `NoopSandbox` skips it.
 
 ## Gotchas & Failure Modes
 - **`cwd`-Based Leakage:** `cwd`-based worktree isolation is not a hard OS process boundary. A worker can occasionally write outside its assigned worktree into the main checkout via absolute paths.

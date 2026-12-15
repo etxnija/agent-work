@@ -17,6 +17,8 @@ class GitWorktreeSandbox(SandboxRuntime):
     preserved — otherwise it's discarded via `git branch -D`.
     """
 
+    uses_committed_tree = True
+
     @contextmanager
     def workspace(self, project_root: Path):
         branch = f"agent/{datetime.now(tz=UTC).strftime('%Y%m%d-%H%M%S')}"
